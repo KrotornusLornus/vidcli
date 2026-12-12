@@ -32,6 +32,9 @@ def _handle(request, cache_dir):
     op = request.get("op")
 
     if op in ("import", "thumb", "thumbnail"):
+        max_height = request.get("max_height")
+        if max_height is not None:
+            max_height = int(max_height)
         rec = import_video(
             request["input"],
             url=request.get("url"),
@@ -39,6 +42,7 @@ def _handle(request, cache_dir):
             time_spec=request.get("time"),
             width=int(request.get("width", 480)),
             fmt=request.get("format", "jpeg"),
+            max_height=max_height,
             download_dir=request.get("download"),
             force=bool(request.get("force", request.get("refresh", False))),
             cache_dir=cache_dir,

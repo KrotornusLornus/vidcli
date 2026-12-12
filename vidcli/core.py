@@ -21,7 +21,8 @@ def is_url(value):
 
 
 def import_video(input_value, *, url=None, source=None, time_spec=None, width=480,
-                 fmt="jpeg", download_dir=None, force=False, cache_dir=None):
+                 fmt="jpeg", max_height=None, download_dir=None, force=False,
+                 cache_dir=None):
     """Create or update a video record, optionally downloading its content."""
     store = Store(cache_dir)
     tmpdirs = []
@@ -41,7 +42,9 @@ def import_video(input_value, *, url=None, source=None, time_spec=None, width=48
             if local_path and os.path.isfile(local_path) and not force:
                 content_path = local_path
             elif remote_url:
-                info, content_path = extract.download_to(remote_url, store_dir)
+                info, content_path = extract.download_to(
+                    remote_url, store_dir, max_height=max_height
+                )
             elif local_path and os.path.isfile(local_path):
                 os.makedirs(store_dir, exist_ok=True)
                 content_path = os.path.join(store_dir, os.path.basename(local_path))
@@ -135,7 +138,9 @@ def import_video(input_value, *, url=None, source=None, time_spec=None, width=48
             store.add_location(key, local_path)
             return store.get_video(key)
 
-        info, vid_path, tmpdir = extract.download_video(remote_url)
+        info, vid_path, tmpdir = extract.download_video(
+            remote_url, max_height=max_height
+        )
         tmpdirs.append(tmpdir)
         key = record["video_key"] if record else extract.info_key(info)
         dst = store.thumb_path_for(key, fmt)
@@ -178,15 +183,18 @@ def resolve_record(input_value, cache_dir=None):
 
 
 def list_videos(query=None, has_path=False, has_url=False, source=None,
-                missing=False, limit=None, cache_dir=None):
+                missing=False, limit=None, cache_dir=None, in_dir=None):
     """List registered video records, including URL-only ones."""
     store = Store(cache_dir)
     try:
         out = []
         needle = query.lower() if query else None
+        root = os.path.abspath(in_dir) if in_dir else None
         for rec in store.all_videos():
             _attach_paths(store, rec)
             existing = rec["existing_paths"]
+            if root and not any(_is_within(p, root) for p in rec["paths"]):
+                continue
             if has_path and not existing:
                 continue
             if has_url and not rec.get("url"):
@@ -209,7 +217,7 @@ def list_videos(query=None, has_path=False, has_url=False, source=None,
         store.close()
 
 
-def import_all(width=480, fmt="jpeg", cache_dir=None):
+def import_all(width=480, fmt="jpeg", max_height=None, cache_dir=None):
     """Re-import every existing record using its stored source."""
     store = Store(cache_dir)
     try:
@@ -227,6 +235,7 @@ def import_all(width=480, fmt="jpeg", cache_dir=None):
                 source=source,
                 width=width,
                 fmt=fmt,
+                max_height=max_height,
                 force=True,
                 cache_dir=cache_dir,
             )

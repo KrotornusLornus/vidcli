@@ -29,7 +29,8 @@ def build_parser():
     )
 
     def common(sp):
-        sp.add_argument("--cache-dir", default=None, help="cache directory (default: XDG)")
+        sp.add_argument("--cache-dir", default=None,
+                        help="thumbnail cache directory (default: XDG cache)")
         sp.add_argument("--json", action="store_true", help="JSON Lines output")
 
     # --- import -----------------------------------------------------
@@ -44,6 +45,8 @@ def build_parser():
                           help="frame second: seconds, HH:MM:SS or percentage (e.g. 30%%)")
     p_import.add_argument("--width", type=int, default=480, help="thumbnail width")
     p_import.add_argument("--format", dest="fmt", choices=["jpeg", "webp"], default="jpeg")
+    p_import.add_argument("--max-height", type=int, default=None, metavar="P",
+                          help="cap downloaded video height in pixels (e.g. 480)")
     p_import.add_argument("--download", default=None, metavar="DIR",
                           help="also save the content into DIR")
     p_import.add_argument("--force", action="store_true",
@@ -61,6 +64,8 @@ def build_parser():
     p_list.add_argument("--source", choices=["original", "frame"], default=None)
     p_list.add_argument("--missing", action="store_true",
                         help="only records whose local file is missing")
+    p_list.add_argument("--in", dest="in_dir", default=None, metavar="DIR",
+                        help="only records with a local path inside DIR")
     p_list.add_argument("--limit", type=int, default=None)
     common(p_list)
 
@@ -123,6 +128,7 @@ def build_parser():
     p_dl.add_argument("--time", default=None)
     p_dl.add_argument("--width", type=int, default=480)
     p_dl.add_argument("--format", dest="fmt", choices=["jpeg", "webp"], default="jpeg")
+    p_dl.add_argument("--max-height", type=int, default=None)
     p_dl.add_argument("--force", action="store_true")
     common(p_dl)
 
@@ -198,8 +204,8 @@ def _dispatch(args):
     if args.command == "download":
         rec = import_video(
             args.input, url=args.url, source=args.source, time_spec=args.time,
-            width=args.width, fmt=args.fmt, download_dir=args.output,
-            force=args.force, cache_dir=args.cache_dir,
+            width=args.width, fmt=args.fmt, max_height=args.max_height,
+            download_dir=args.output, force=args.force, cache_dir=args.cache_dir,
         )
         return _emit_value(rec.get("path") or rec.get("url"), rec, args.json)
 
@@ -217,7 +223,8 @@ def _cmd_import(args):
         if args.inputs or args.stdin or args.url or args.download:
             raise UsageError("--all cannot be combined with inputs, --url, or --download")
         results = import_all(
-            width=args.width, fmt=args.fmt, cache_dir=args.cache_dir
+            width=args.width, fmt=args.fmt, max_height=args.max_height,
+            cache_dir=args.cache_dir,
         )
         if args.json:
             for item in results:
@@ -241,6 +248,7 @@ def _cmd_import(args):
                 time_spec=args.time,
                 width=args.width,
                 fmt=args.fmt,
+                max_height=args.max_height,
                 download_dir=args.download,
                 force=args.force,
                 cache_dir=args.cache_dir,
@@ -309,6 +317,7 @@ def _cmd_list(args):
         missing=args.missing,
         limit=args.limit,
         cache_dir=args.cache_dir,
+        in_dir=args.in_dir,
     )
     if args.json:
         for rec in records:

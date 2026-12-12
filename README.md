@@ -53,5 +53,6 @@ Regenerate everything (with `--download`, also re-download content):
 | `remove` | Remove records, thumbnails, or registered video files |
 | `pipe` | JSON Lines protocol over stdin/stdout |
 
-The cache lives in `$XDG_CACHE_HOME/vidcli` (`~/.cache/vidcli` by default) and
-can be overridden with `--cache-dir`.
+The SQLite index lives in `$XDG_DATA_HOME/vidcli` (`~/.local/share/vidcli` by
+default). Thumbnails live in `$XDG_CACHE_HOME/vidcli` (`~/.cache/vidcli` by
+default) and can be overridden with `--cache-dir`.

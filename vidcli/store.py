@@ -53,6 +53,13 @@ def default_cache_dir():
     return Path(base) / "vidcli"
 
 
+def default_data_dir():
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "share"
+    )
+    return Path(base) / "vidcli"
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -64,12 +71,15 @@ def safe_name(video_key):
 
 
 class Store:
-    def __init__(self, cache_dir=None):
+    def __init__(self, cache_dir=None, data_dir=None):
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache_dir()
+        self.data_dir = Path(data_dir) if data_dir else default_data_dir()
         self.thumbs_dir = self.cache_dir / "thumbnails"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
         self.thumbs_dir.mkdir(parents=True, exist_ok=True)
-        self.db_path = self.cache_dir / "index.sqlite3"
+        self.db_path = self.data_dir / "index.sqlite3"
+        self._migrate_legacy_db()
         self.conn = sqlite3.connect(str(self.db_path))
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -77,6 +87,34 @@ class Store:
         self.conn.executescript(SCHEMA)
         self._migrate()
         self.conn.commit()
+
+    def _migrate_legacy_db(self):
+        """Move an index left behind in the old cache location into the data dir."""
+        legacy = default_cache_dir() / "index.sqlite3"
+        if legacy == self.db_path or self.db_path.exists() or not legacy.is_file():
+            return
+        try:
+            src = sqlite3.connect(str(legacy))
+            try:
+                dst = sqlite3.connect(str(self.db_path))
+                try:
+                    src.backup(dst)
+                finally:
+                    dst.close()
+            finally:
+                src.close()
+        except sqlite3.Error:
+            for suffix in ("", "-wal", "-shm"):
+                try:
+                    Path(str(self.db_path) + suffix).unlink()
+                except OSError:
+                    pass
+            return
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                Path(str(legacy) + suffix).unlink()
+            except OSError:
+                pass
 
     def _migrate(self):
         cols = {row["name"] for row in self.conn.execute("PRAGMA table_info(videos)")}

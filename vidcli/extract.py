@@ -144,7 +144,17 @@ def fetch_original_thumbnail(url):
         raise
 
 
-def download_video(url):
+def _format_selector(max_height=None):
+    if max_height:
+        height = int(max_height)
+        return (
+            f"bestvideo[height<={height}]+bestaudio/"
+            f"best[height<={height}]/best"
+        )
+    return "bestvideo*+bestaudio/best"
+
+
+def download_video(url, max_height=None):
     """Download the video to a temp dir (to extract a frame from a URL). Returns (info, path, tmpdir)."""
     ydl = _ytdlp()
     tmpdir = tempfile.mkdtemp(prefix="vidcli-dl-")
@@ -153,7 +163,7 @@ def download_video(url):
         "quiet": True,
         "no_warnings": True,
         "outtmpl": template,
-        "format": "bestvideo*+bestaudio/best",
+        "format": _format_selector(max_height),
     }
     try:
         with ydl.YoutubeDL(opts) as obj:
@@ -172,7 +182,7 @@ def download_video(url):
         raise
 
 
-def download_to(url, out_dir, fmt=None, name=None):
+def download_to(url, out_dir, fmt=None, name=None, max_height=None):
     """Download a video into ``out_dir`` using the metadata name.
 
     Returns (info, final_path). Use ``name`` only to force a template.
@@ -186,7 +196,7 @@ def download_to(url, out_dir, fmt=None, name=None):
     opts = {
         "quiet": True,
         "no_warnings": True,
-        "format": fmt or "bestvideo*+bestaudio/best",
+        "format": fmt or _format_selector(max_height),
     }
     if name:
         opts["outtmpl"] = os.path.join(out_dir, name)
